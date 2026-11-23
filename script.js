@@ -4726,16 +4726,22 @@ function tick(){
       }
     }
   }
-  
-  var hn=S.c.filter(function(c){return!isH(c)}).length;
-  // 🌟 每日任务打点 & 新手引导：孵化打点
-  if (hn < S._hc) {
-    needListRender = true;
-    completeGuideTask('g5'); 
-    updateDailyTaskProgress('hatch', S._hc - hn);
-  }
-  S._hc=hn;
-  
+
+  // ==========================================
+// 孵蛋计数（修复版：先计数，再更新 _hc，且排除存档干扰）
+// ==========================================
+var hn = S.c.filter(function(c){ return !isH(c); }).length;
+
+// 如果上一秒的 _hc 比现在大，说明有蛋孵化了
+if(S._hc > hn){
+  var hatchedCount = S._hc - hn;
+  needListRender = true;
+  completeGuideTask('g5');
+  updateDailyTaskProgress('hatch', hatchedCount);
+}
+
+// 无论是否孵化，都把 _hc 同步为当前蛋数量
+S._hc = hn;
   // 2. 种马产出
   if(S.stud&&S.studL>0){
     var sc=findC(S.stud);
@@ -5254,6 +5260,7 @@ function init(){
   S.raffleColor = pk(CK); sv();
 }
 initDailyTasks();
+S._hc = S.c.filter(function(c){ return !isH(c); }).length;
   render();
    setTimeout(checkGuidePopup, 800); // 延迟800毫秒弹出，防止和加载画面冲突
 }
