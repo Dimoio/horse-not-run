@@ -130,6 +130,51 @@ function fixHorse(c, existingHids) {
   }
   return c;
 }
+
+// ==========================================
+// 🌟 兜底修复：检测并修复历史遗留的重复 ID 马匹
+// ==========================================
+function fixDuplicateHorseIds() {
+  var seenIds = {};
+  var seenHids = {};
+  var allHids = [];
+  var repairedCount = 0;
+
+  function processHorse(c) {
+    if (!c) return;
+    
+    // 1. 修复 ID 重复
+    if (!c.id || seenIds[c.id]) {
+      c.id = uid();
+      repairedCount++;
+    }
+    seenIds[c.id] = true;
+
+    // 2. 修复 HID 重复
+    if (c.hid) {
+      if (seenHids[c.hid]) {
+        c.hid = genHorseHid(S.farmId, allHids);
+        repairedCount++;
+      }
+      seenHids[c.hid] = true;
+      allHids.push(c.hid);
+    }
+  }
+
+  // 遍历马群和档案
+  S.c.forEach(processHorse);
+  S.a.forEach(processHorse);
+
+  // 如果发生了修复，清空当前选中的马匹，防止 ID 变化导致选中出错
+  if (repairedCount > 0) {
+    S.sel = [];
+    if (S.selM) S.selM = null;
+    if (S.selF) S.selF = null;
+    console.log('[系统] 已自动修复 ' + repairedCount + ' 个重复的克隆马 ID');
+    sv(); // 存盘
+  }
+}
+
 function al(d){
   if(!d) return false;
   
@@ -218,6 +263,8 @@ S.lastDailyRefreshDate = d.lastDailyRefreshDate || '';
     if(S.a[j].hid) allHids.push(S.a[j].hid);
   }
   
+   // 🌟 核心修复：读档后立刻扫描并修复历史遗留的克隆马
+  fixDuplicateHorseIds();
   migrateDexColors();
   return true;
 }
@@ -1416,7 +1463,16 @@ function executeRaffleBreed(female, studData) {
   completeGuideTask('g4'); 
   updateDailyTaskProgress('breed', 1);
   
+  // 🌟 修复：补充所有缺失的成就打点
+  if(child.mut === 'albino') unlock('bAlbino');
+  if(child.mut === 'melanor') unlock('bMelanor');
+  if(child.pie) unlock('bPie');
+  if(child.mut === 'cow') unlock('cow_first');
+  if(child.mut === 'zebra') unlock('zebra_first');
   if (child.sterile && child.doubleWomb && child.sx === 'h') unlock('all_things_birth');
+  
+  // 🌟 核心修复：触发全局单次繁育成就扫描（解决完美生物不亮的问题）
+  checkAch(child, [], female, male);
   
   sv(); closeM(); render();
   alert('🥚 交配成功！生下了一枚蕴含特殊力量的蛋。');
